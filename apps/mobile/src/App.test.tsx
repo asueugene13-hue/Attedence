@@ -195,12 +195,24 @@ describe('signing out', () => {
 });
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Accra' }).format(new Date());
+/**
+ * A fake class today that started 10 minutes ago (never before midnight) and runs 90 minutes, so the
+ * lecturer's "Start class" is offered whatever time the tests run (Accra is UTC). Fixed times of day
+ * made these tests fail in the afternoon once the apps hid buttons the clock rules out.
+ */
+const classTimes = () => {
+  const midnight = Date.parse(`${today()}T00:00:00.000Z`);
+  const start = Math.max(midnight, Date.now() - 10 * 60_000);
+  return {
+    scheduledStart: new Date(start).toISOString(),
+    scheduledEnd: new Date(start + 90 * 60_000).toISOString(),
+  };
+};
 const aClass = (status = 'SCHEDULED') => ({
   id: 'c1',
   kind: 'REGULAR',
   status,
-  scheduledStart: `${today()}T10:00:00.000Z`,
-  scheduledEnd: `${today()}T11:30:00.000Z`,
+  ...classTimes(),
   expectedStart: null,
   sections: [{ id: 's1', code: 'A', course: { code: 'TST101', title: 'Test Course' } }],
   lecturer: { id: 'l1', fullName: 'Test Lecturer', userId: 'u1' },
