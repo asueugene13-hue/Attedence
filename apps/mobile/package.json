@@ -10,7 +10,8 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "bundle:check": "expo export --platform android --output-dir dist-check --clear"
+    "bundle:check": "expo export --platform android --output-dir dist-check --clear",
+    "eas-build-post-install": "npm --prefix ../.. run build:packages"
   },
   "dependencies": {
     "@attendsure/design-tokens": "0.0.0",
