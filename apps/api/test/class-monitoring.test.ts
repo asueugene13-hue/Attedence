@@ -702,6 +702,27 @@ describe('notifications', () => {
     expect(await prisma.notificationDelivery.count({ where: { channel: 'EMAIL', status: 'SENT' } })).toBe(12);
   });
 
+  it('catching up on a class that is already over does not ask the lecturer to start it (phone test)', async () => {
+    // The system was down during the class; it comes back the next morning.
+    clock.set('2030-08-21T08:00:00Z');
+    for (let i = 0; i < 3; i++) await monitor.sweep();
+    expect(await status()).toBe('UNDER_REVIEW');
+    const lecturerId = await userIdOf('lecturer@example.test');
+    const adminId = await userIdOf('admin@example.test');
+    await waitFor(async () => (await notificationsOf(adminId, 'REVIEW_OPENED')).length === 1, 'review alert');
+    await waitFor(
+      async () => (await notificationsOf(lecturerId, 'CLASS_UNDER_REVIEW')).length === 1,
+      'lecturer review alert',
+    );
+    const [review] = await notificationsOf(lecturerId, 'CLASS_UNDER_REVIEW');
+    expect(review!.body).toContain('was not confirmed or started before its scheduled end');
+    expect(review!.body).not.toContain('You can still start it');
+    expect((review!.data as { actions?: unknown }).actions).toBeUndefined();
+    // No "start it, report a delay…" prompts about a class that can no longer be started.
+    expect(await notificationsOf(lecturerId, 'CLASS_UNCONFIRMED')).toHaveLength(0);
+    expect(await notificationsOf(lecturerId, 'CLASS_PROMPT')).toHaveLength(0);
+  });
+
   it('never sends the same alert twice when its job runs again', async () => {
     at('10:15');
     await monitor.sweep();

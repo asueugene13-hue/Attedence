@@ -88,9 +88,14 @@ export class ClassAlertService implements OnModuleInit {
         dedupeKey: `class-event:${event.id}`,
       });
     const classPeople = [...who.students, ...who.reps];
+    // An event about a class whose scheduled end had already passed (for example the sweep catching up
+    // after the system was down) must not ask the lecturer to start it: a class cannot be started after
+    // its end (found in the 2026-11-28 phone test).
+    const over = event.occurredAt.getTime() >= session.scheduledEnd.getTime();
 
     switch (event.type) {
       case 'LECTURER_PROMPTED':
+        if (over) break;
         await send(who.lecturer, {
           category: 'CLASS_PROMPT',
           priority: 'HIGH',
@@ -100,6 +105,7 @@ export class ClassAlertService implements OnModuleInit {
         });
         break;
       case 'MARKED_UNCONFIRMED':
+        if (over) break; // the review that follows tells everyone what matters
         await send(who.lecturer, {
           category: 'CLASS_UNCONFIRMED',
           priority: 'HIGH',
@@ -135,8 +141,14 @@ export class ClassAlertService implements OnModuleInit {
           category: 'CLASS_UNDER_REVIEW',
           priority: 'HIGH',
           title: `${label} has been referred for review`,
-          body: `Your class at ${when} has been referred to an administrator for review. You can still start it.`,
-          data: { actions: LECTURER_ACTIONS },
+          ...(over
+            ? {
+                body: `Your class at ${when} was not confirmed or started before its scheduled end, so it has been referred to an administrator, who will decide what happened. If the class did take place, tell them.`,
+              }
+            : {
+                body: `Your class at ${when} has been referred to an administrator for review. You can still start it.`,
+                data: { actions: LECTURER_ACTIONS },
+              }),
         });
         await send(classPeople, {
           category: 'CLASS_UNDER_REVIEW',
