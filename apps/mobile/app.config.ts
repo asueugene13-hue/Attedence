@@ -11,8 +11,16 @@ import type { ExpoConfig } from 'expo/config';
 /** The Expo project the cloud builds belong to (created with `eas init`, product owner's account). */
 const EAS_PROJECT_ID = '199703bb-8d95-462d-9c7d-3c5daa90c2b7';
 
+/**
+ * APP_VARIANT=preview (eas.json "preview" profile): a stand-alone test app that carries its own
+ * screens, so it opens without the development server. It installs next to the development app (its
+ * own package name), and may use plain http, because until hosting exists (D-16) it reaches the API
+ * on this PC through the USB cable (`adb reverse`). Real releases use https and do not set this.
+ */
+const PREVIEW = process.env.APP_VARIANT === 'preview';
+
 const config: ExpoConfig = {
-  name: 'AttendSure',
+  name: PREVIEW ? 'AttendSure (test)' : 'AttendSure',
   slug: 'attendsure',
   scheme: 'attendsure',
   version: '0.1.0',
@@ -24,7 +32,7 @@ const config: ExpoConfig = {
   icon: './assets/brand/icon.png',
   ios: { bundleIdentifier: 'app.attendsure.mobile', supportsTablet: false },
   android: {
-    package: 'app.attendsure.mobile',
+    package: PREVIEW ? 'app.attendsure.mobile.preview' : 'app.attendsure.mobile',
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: '#142F5C' },
     // Bluetooth scanning and fine location are added by the two plugins below (Android 12+ treats
     // beacon scanning as location use). The camera is added by the expo-camera plugin (QR check-in).
@@ -42,6 +50,9 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-dev-client',
+    ...(PREVIEW
+      ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }] as [string, unknown]]
+      : []),
     'expo-secure-store',
     'expo-status-bar',
     [
