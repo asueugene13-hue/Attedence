@@ -3,6 +3,7 @@ import {
   CLASS_ACTIONS,
   type ClassActionName,
   ISSUE_TYPES,
+  reportWindowOpen,
   timeAllows,
 } from '@attendsure/shared';
 import { type RouteProp, useRoute } from '@react-navigation/native';
@@ -88,7 +89,8 @@ export function ClassScreen() {
           timeAllows(a, s, new Date()),
       )
     : [];
-  const canReport = (isOwnLecturer || isStudent) && !CLOSED.includes(s.status);
+  const canReport =
+    (isOwnLecturer || isStudent) && !CLOSED.includes(s.status) && reportWindowOpen(s, new Date());
 
   async function send(path: string, body: object, done: string) {
     setBusy(true);

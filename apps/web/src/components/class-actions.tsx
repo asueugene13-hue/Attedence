@@ -6,6 +6,7 @@ import {
   CLASS_ACTIONS,
   type ClassActionName,
   ISSUE_TYPES,
+  reportWindowOpen,
   timeAllows,
 } from '@attendsure/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -91,7 +92,8 @@ export function ClassActions({
   const canReport =
     (isOwnLecturer || isStudent) &&
     auth.can('class_issues.report') &&
-    !['COMPLETED', 'CANCELLED', 'RESCHEDULED'].includes(session.status);
+    !['COMPLETED', 'CANCELLED', 'RESCHEDULED'].includes(session.status) &&
+    reportWindowOpen(session, new Date());
 
   async function run(action: ClassActionName, body: object = {}) {
     await auth.call(`/class-sessions/${session.id}/${PATHS[action] ?? action}`, { method: 'POST', body });

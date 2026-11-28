@@ -91,3 +91,24 @@ export const ReviewListQuerySchema = z.strictObject({
 });
 
 export const DismissReportSchema = z.strictObject({ note: ReasonSchema });
+
+/**
+ * Whether problems can still be reported for a class, by the clock: from REPORT_RULES.opensBeforeMinutes
+ * before its (expected) start until its scheduled end ("lecturer has not arrived" opens a little later,
+ * which the form explains). The apps use it to hide "Report a problem" once it could only be refused
+ * (found in the 2026-11-28 phone test); IssueReportsService checks the same window on the server.
+ */
+export function reportWindowOpen(
+  session: {
+    scheduledStart: Date | string;
+    scheduledEnd: Date | string;
+    expectedStart?: Date | string | null;
+  },
+  now: Date,
+): boolean {
+  const start = new Date(session.expectedStart ?? session.scheduledStart).getTime();
+  const t = now.getTime();
+  return (
+    t >= start - REPORT_RULES.opensBeforeMinutes * 60_000 && t < new Date(session.scheduledEnd).getTime()
+  );
+}
