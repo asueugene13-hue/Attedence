@@ -2517,3 +2517,30 @@ The product owner asked to build all phases and leave phone testing for later. E
 - **Phone handling notes:**
   - Pressing back when the keyboard is already hidden closes the app (it happened twice; reopened with the deep link). The keyboard can also cover buttons, and one tap opened the Samsung keyboard's settings, where nothing was changed.
   - A Google "save password?" prompt appeared after the lecturer signed in. It was dismissed without saving, and the account address it showed was not recorded.
+
+### 2026-11-28 — Installed test app, and fixes from the phone test
+
+- **Installed app ("AttendSure (test)"):**
+  - New `preview` profile in `eas.json`, with `APP_VARIANT=preview` in `app.config.ts`. It is a stand-alone build that carries its own screens, so it opens without Metro.
+  - Its package name is `app.attendsure.mobile.preview`, so it installs next to the development app.
+  - It allows plain http through `expo-build-properties`. Until hosting exists (D-16) it reaches the API on this PC through the USB cable (`adb reverse`). Real releases use https and do not set this.
+  - The first cloud build failed at "Bundle JavaScript". The shared packages point to compiled `dist` files that are not in git, and development builds never pack the screens, so this had not shown before. Fixed with an `eas-build-post-install` script, `npm --prefix ../.. run build:packages`.
+  - The second build installed on the Samsung A56 and opened by itself. Demo lecturer sign-in worked. A Google "save password?" prompt was dismissed with "Not now", nothing was saved, and the account address it showed was not recorded.
+- **Local set-up found after the laptop restarted:**
+  - The dev Docker services were down; started again.
+  - The product owner's other projects use port 3000 ("website", a Next.js server) and ports 1025/8025 ("herspace" mailbox). They were not touched.
+  - For phone tests, the API runs as `PORT=3010 SMTP_PORT=1026 npm run dev -w @attendsure/api`, with a separate mailbox container `attendsure-mailpit-alt` on 1026/8026, and `adb reverse tcp:3000 tcp:3010`.
+  - Earlier, a readiness check had been answered by the other project's server on port 3000, which made sign-in fail with "Something went wrong".
+- **Found on the phone and fixed:**
+  1. **Catch-up alerts asked the lecturer to start classes that were over.** When the system came back after the laptop had been off, the sweep handled classes from days before and sent "start it, report a delay…" and "You can still start it". Those alerts are now left out for a class whose scheduled end had passed when the event happened. The review alert instead says the class was not confirmed before its end and an administrator will decide. (Commit f19a5bd.)
+     - Test: class-monitoring "catching up on a class that is already over…". It fails with the rule switched off.
+  2. **Buttons the clock already rules out were shown.** "Start class" and "Start class and open attendance" appeared on a class that ended days ago, and the API would refuse them. New shared `timeAllows(action, session, now)`, with the server's timing rules, is used by the phone class screen and roster and by the web class actions and attendance panel. The server checks as before. (Commit c815728.)
+     - Tests: shared `class-lifecycle.test.ts`; API class-lifecycle "agrees with the apps' timeAllows…", which compares the helper with the server's own answers for start and delay at allowed and refused times; phone roster test (an ended class has no start button), which fails with the rule removed.
+     - Seen on the installed app: the past class shows no start buttons.
+  3. **"Report a problem" was shown after the report window had closed.** New shared `reportWindowOpen`, used by the phone and the web. Test: shared `monitoring.test.ts`. (Commit 0c5a496; reaches the installed app with the build after it.)
+  4. **A phone test depended on the time of day.** Its fake class was 10:00–11:30 today, so once start buttons honour the clock it failed in the afternoon. The class now starts 10 minutes before the test runs. (Commit 1af37d1.)
+- **Phone checklist:** 4.5 (a lecturer's alert opens the right class) passed.
+- **Tests run:**
+  - Full `npm run check` with the dev servers stopped: API 508 passed (the teaching-day scenario that had timed out with the servers running passed), web 20, shared 17, design tokens 3. Three phone files failed: two hit time limits while the app was being bundled on the same laptop, and one was item 4 above.
+  - After the fixes: phone 48 passed and shared 19 passed, both run again; web 20; typecheck and lint clean.
+- **Database changes:** none.

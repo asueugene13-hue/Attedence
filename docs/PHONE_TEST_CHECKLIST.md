@@ -8,10 +8,8 @@ Write the result next to each line: ✅ works, ❌ problem (with a screenshot an
 
 ## 0. Before you start
 
-1. **Get a new app build.** The current build predates the Phase 6 screens' last changes and the gateway resend (step 8.4). Ask Claude for a new EAS development build and install the APK.
-2. **Choose where the app connects:**
-   - *Local (this PC):* phone on USB, then `adb reverse tcp:3000 tcp:3000` (as on 2026-11-12), with the local API running (`npm run dev -w @attendsure/api`).
-   - *Rehearsal (HTTPS):* not reachable from a phone yet; it needs a real name and certificate (D-16).
+1. **Install the test app.** Ask Claude for a `preview` build (`eas build --platform android --profile preview`). It installs as "AttendSure (test)", next to the development app, and opens without the development server. Each change to the screens needs a new build; the development app (with Metro) shows changes at once.
+2. **Connect it to this PC:** phone on USB, with the API running on this PC. Ports 3000 and 1025/8025 may be taken by other projects; then run `PORT=3010 SMTP_PORT=1026 npm run dev -w @attendsure/api` (with a mailbox on 1026/8026) and `adb reverse tcp:3000 tcp:3010`. Otherwise `adb reverse tcp:3000 tcp:3000`. A phone over HTTPS needs hosting (D-16).
 3. Note the phone: make, model, Android version, app version (Profile screen).
 
 ## 1. Signing in and the phone
