@@ -6,6 +6,7 @@ import {
   CLASS_ACTIONS,
   type ClassActionName,
   ISSUE_TYPES,
+  timeAllows,
 } from '@attendsure/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -67,6 +68,7 @@ export function ClassActions({
       lecturerPermission?: string;
       adminPermission?: string;
     };
+    if (!timeAllows(name, session, new Date())) return false;
     if (isOwnLecturer && def.lecturerFrom.includes(session.status)) {
       return !def.lecturerPermission || auth.can(def.lecturerPermission);
     }

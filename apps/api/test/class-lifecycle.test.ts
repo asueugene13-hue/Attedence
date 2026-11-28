@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { timeAllows } from '@attendsure/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
@@ -154,6 +155,32 @@ describe('lecturer actions', () => {
     ).toBe('NOT_YOUR_CLASS');
     await act('confirm', student).expect(403);
     await act('interrupt', student, { reason: 'Students cannot (test)' }).expect(403);
+  });
+
+  it('agrees with the apps’ timeAllows on when a class can be started and delayed', async () => {
+    // The apps hide buttons with timeAllows (shared); the server must refuse exactly the same times.
+    const times = { scheduledStart: '2030-08-20T10:00:00Z', scheduledEnd: '2030-08-20T11:30:00Z' };
+    // Delay: a 5-minute delay asked at each time (the shortest the apps would allow).
+    for (const at of ['09:00', '10:30', '10:56', '11:00', '11:40']) {
+      clock.set(`2030-08-20T${at}:00Z`);
+      const minutes = Math.max(
+        5,
+        Math.floor((clock.now().getTime() - Date.parse(times.scheduledStart)) / 60_000) + 1,
+      );
+      const res = await act('delay', lecturer, { minutes, reason: 'Traffic (test)' });
+      expect([at, res.status === 200]).toEqual([at, timeAllows('delay', times, clock.now())]);
+      if (res.status === 200)
+        await prisma.classSession.update({
+          where: { id: sessionId },
+          data: { status: 'SCHEDULED', expectedStart: null },
+        });
+    }
+    // Start: refused times first, then the first allowed one (a started class stays started).
+    for (const at of ['09:44', '11:30', '12:00', '09:45']) {
+      clock.set(`2030-08-20T${at}:00Z`);
+      const res = await act('start', lecturer);
+      expect([at, res.status === 200]).toEqual([at, timeAllows('start', times, clock.now())]);
+    }
   });
 
   it('starts only within the start window, then interrupts, resumes and ends', async () => {

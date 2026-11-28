@@ -1,4 +1,10 @@
-import { CANCEL_REASONS, CLASS_ACTIONS, type ClassActionName, ISSUE_TYPES } from '@attendsure/shared';
+import {
+  CANCEL_REASONS,
+  CLASS_ACTIONS,
+  type ClassActionName,
+  ISSUE_TYPES,
+  timeAllows,
+} from '@attendsure/shared';
 import { type RouteProp, useRoute } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -76,7 +82,11 @@ export function ClassScreen() {
   const isOwnLecturer = me?.activeRole === 'LECTURER' && s.lecturer?.userId === me.user.id;
   const isStudent = me?.activeRole === 'STUDENT' || me?.activeRole === 'COURSE_REP';
   const actions = isOwnLecturer
-    ? PHONE_ACTIONS.filter((a) => (CLASS_ACTIONS[a].lecturerFrom as readonly string[]).includes(s.status))
+    ? PHONE_ACTIONS.filter(
+        (a) =>
+          (CLASS_ACTIONS[a].lecturerFrom as readonly string[]).includes(s.status) &&
+          timeAllows(a, s, new Date()),
+      )
     : [];
   const canReport = (isOwnLecturer || isStudent) && !CLOSED.includes(s.status);
 
@@ -127,7 +137,7 @@ export function ClassScreen() {
         ) : null}
       </Card>
 
-      {isOwnLecturer ? <LecturerAttendance classId={s.id} classStatus={s.status} /> : null}
+      {isOwnLecturer ? <LecturerAttendance classId={s.id} classStatus={s.status} times={s} /> : null}
 
       {notice ? <Notice tone="success">{notice}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}

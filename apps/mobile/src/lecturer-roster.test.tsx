@@ -41,15 +41,39 @@ beforeEach(() => {
   });
 });
 
-function show(classStatus = 'ACTIVE') {
+const MIN = 60_000;
+/** A class that started 10 minutes ago and runs another hour, unless other times are given. */
+const running = () => ({
+  scheduledStart: new Date(Date.now() - 10 * MIN).toISOString(),
+  scheduledEnd: new Date(Date.now() + 60 * MIN).toISOString(),
+});
+
+function show(classStatus = 'ACTIVE', times = running()) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } })}
     >
-      <LecturerAttendance classId="c1" classStatus={classStatus} />
+      <LecturerAttendance classId="c1" classStatus={classStatus} times={times} />
     </QueryClientProvider>,
   );
 }
+
+test('does not offer to start a class whose scheduled end has passed (phone test, 2026-11-28)', async () => {
+  mockCall.mockImplementation(async () => ({ data: null })); // no attendance taken
+  const over = {
+    scheduledStart: new Date(Date.now() - 3 * 24 * 60 * MIN).toISOString(),
+    scheduledEnd: new Date(Date.now() - 3 * 24 * 60 * MIN + 90 * MIN).toISOString(),
+  };
+  await show('UNDER_REVIEW', over);
+  expect(await screen.findByText('Attendance was not taken for this class.')).toBeTruthy();
+  expect(screen.queryByText('Start class and open attendance')).toBeNull();
+});
+
+test('offers to start the same kind of class while it is still on', async () => {
+  mockCall.mockImplementation(async () => ({ data: null }));
+  await show('UNDER_REVIEW');
+  expect(await screen.findByText('Start class and open attendance')).toBeTruthy();
+});
 
 test('rejects a waiting check-in only with a note', async () => {
   await show();

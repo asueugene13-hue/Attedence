@@ -198,6 +198,46 @@ export const LIFECYCLE_TIMING = {
   autoEndAfterMinutes: 30,
 } as const;
 
+/**
+ * Whether the clock alone still allows an action, so the apps can hide buttons that could only be
+ * refused (found in the 2026-11-28 phone test: "Start class" offered days after a class ended). The
+ * server checks the same rules itself (ClassEventService.changesFor, and opening attendance); this is
+ * only for showing buttons. apps/api/test/class-lifecycle.test.ts checks start and delay against the server.
+ */
+export function timeAllows(
+  action: ClassActionName | 'openAttendance',
+  session: { scheduledStart: Date | string; scheduledEnd: Date | string },
+  now: Date,
+): boolean {
+  const start = new Date(session.scheduledStart).getTime();
+  const end = new Date(session.scheduledEnd).getTime();
+  const t = now.getTime();
+  const MIN = 60_000;
+  switch (action) {
+    case 'start':
+      return t >= start - LIFECYCLE_TIMING.startOpensBeforeMinutes * MIN && t < end;
+    case 'openAttendance':
+    case 'resume':
+    case 'liftHold':
+    case 'reinstate':
+      return t < end;
+    case 'delay':
+    case 'reviewPostpone': {
+      // The smallest whole-minute delay (5 to 240) that is still in the future must leave the
+      // minimum time before the end.
+      const minutes = Math.max(5, Math.floor((t - start) / MIN) + 1);
+      return (
+        minutes <= 240 &&
+        start + minutes * MIN <= end - LIFECYCLE_TIMING.minimumRemainingAfterDelayMinutes * MIN
+      );
+    }
+    case 'reviewHeld':
+      return t >= start;
+    default:
+      return true;
+  }
+}
+
 const NoteSchema = z.string().trim().min(5, 'explain briefly (at least 5 characters)').max(500);
 
 export const DelayClassSchema = z.strictObject({

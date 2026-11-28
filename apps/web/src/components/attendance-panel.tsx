@@ -1,5 +1,6 @@
 'use client';
 
+import { timeAllows } from '@attendsure/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -57,7 +58,11 @@ export function AttendancePanel({ session }: { session: ClassSessionView }) {
     }
   }
 
-  const canOpen = isLecturer && !a && (session.status === 'ACTIVE' || STARTABLE.includes(session.status));
+  const canOpen =
+    isLecturer &&
+    !a &&
+    (session.status === 'ACTIVE' || STARTABLE.includes(session.status)) &&
+    timeAllows(session.status === 'ACTIVE' ? 'openAttendance' : 'start', session, new Date());
   return (
     <section className="card" aria-labelledby="attendance-heading">
       <div className="card-header">

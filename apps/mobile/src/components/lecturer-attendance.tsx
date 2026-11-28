@@ -1,4 +1,4 @@
-import { ASSIST_METHOD_LABELS, type ASSIST_METHODS } from '@attendsure/shared';
+import { ASSIST_METHOD_LABELS, type ASSIST_METHODS, timeAllows } from '@attendsure/shared';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -47,7 +47,16 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-di
  * close it. The roster refreshes every
  * 5 seconds here; the web dashboard's roster is live.
  */
-export function LecturerAttendance({ classId, classStatus }: { classId: string; classStatus: string }) {
+export function LecturerAttendance({
+  classId,
+  classStatus,
+  times,
+}: {
+  classId: string;
+  classStatus: string;
+  /** The class's scheduled times: opening attendance is offered only while it is still possible. */
+  times: { scheduledStart: string; scheduledEnd: string };
+}) {
   const { call, me } = useAuth();
   const { palette } = useTheme();
   const canAssist = me?.activeRole === 'LECTURER' && me.permissions.includes('attendance.assisted_checkin');
@@ -155,7 +164,8 @@ export function LecturerAttendance({ classId, classStatus }: { classId: string; 
       {problem && !form ? <Notice tone="error">{problem}</Notice> : null}
       {attendance.isError ? <Notice tone="error">{describeError(attendance.error)}</Notice> : null}
       {!a ? (
-        STARTABLE.includes(classStatus) ? (
+        STARTABLE.includes(classStatus) &&
+        timeAllows(classStatus === 'ACTIVE' ? 'openAttendance' : 'start', times, new Date()) ? (
           <Button
             label={classStatus === 'ACTIVE' ? 'Open attendance' : 'Start class and open attendance'}
             busy={busy === 'open'}
